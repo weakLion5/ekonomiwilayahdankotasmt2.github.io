@@ -88,6 +88,20 @@
     <!-- Konten Utama -->
     <main class="container mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
 
+        <!-- Bagian BARU: Pengaturan API Key -->
+        <section id="api-settings" class="mb-8 bg-white p-6 rounded-xl shadow-lg border border-yellow-300">
+            <h2 class="text-xl font-bold text-gray-900 mb-3">Pengaturan Kunci API (API Key)</h2>
+            <p class="text-gray-600 mb-4">Fitur AI (Gemini) memerlukan kunci API. Kunci otomatis dari platform terkadang gagal (Error 403). Jika Anda mengalaminya, masukkan kunci API Anda sendiri dari <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-indigo-600 hover:underline">Google AI Studio</a> di bawah ini.</p>
+            <div class="flex flex-col sm:flex-row gap-3">
+                <input type="password" id="api-key-input" class="flex-grow p-2 border border-gray-300 rounded-lg" placeholder="Masukkan kunci API Gemini Anda...">
+                <button id="save-api-key-btn" class="py-2 px-6 rounded-lg bg-indigo-600 text-white font-semibold shadow-md hover:bg-indigo-700 transition-colors">
+                    Simpan Kunci
+                </button>
+            </div>
+            <span id="api-status" class="text-sm font-medium text-green-600 mt-2 hidden">Kunci API berhasil disimpan!</span>
+        </section>
+
+
         <!-- Bagian 1: Konsep Inti -->
         <section id="konsep" class="mb-16 scroll-mt-16">
             <h2 class="text-3xl font-bold text-gray-900 mb-4">Konsep Inti Pertumbuhan Wilayah</h2>
@@ -331,11 +345,31 @@
                     <!-- Konten 3: Input-Output (I-O) -->
                     <div id="content-io" class="tab-content-alat hidden">
                         <h3 class="text-xl font-semibold mb-2">Tabel Input-Output (I-O)</h3>
-                        <p class="text-gray-600 mb-4">Tujuan: Menganalisis **struktur** dan **keterkaitan** antar sektor dalam perekonomian. Ini adalah 'peta' aliran uang dan barang.</p>
+                        <p class="text-gray-600 mb-4">Tujuan: Menganalisis **struktur** dan **keterkaitan** antar sektor dalam perekonoman. Ini adalah 'peta' aliran uang dan barang.</p>
                         
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                    </ul>
+                            <div>
+                                <h4 class="font-semibold mb-2">Struktur Kuadran I-O</h4>
+                                <div class="grid grid-cols-2 gap-1 bg-gray-300 p-1 rounded-lg">
+                                    <div class="p-4 bg-white rounded-tl-lg h-24 text-center flex items-center justify-center"><strong>Kuadran I:</strong><br>Transaksi Antar Sektor</div>
+                                    <div class="p-4 bg-white rounded-tr-lg h-24 text-center flex items-center justify-center"><strong>Kuadran II:</strong><br>Permintaan Akhir (C, I, G, X)</div>
+                                    <div class="p-4 bg-white rounded-bl-lg h-24 text-center flex items-center justify-center"><strong>Kuadran III:</strong><br>Input Primer (Upah, Laba, Pajak)</div>
+                                    <div class="p-4 bg-white rounded-br-lg h-24 text-center flex items-center justify-center text-gray-500"><strong>Kuadran IV:</strong><br>(Transfer)</div>
                                 </div>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold mb-2">Kegunaan Utama</h4>
+                                <ul class="list-disc list-inside space-y-2 text-gray-700">
+                                    <li>
+                                        <strong>Analisis Multiplier:</strong> Menghitung dampak berantai.
+                                        <p class="text-sm ml-4">Contoh: 1 Miliar investasi di sektor A akan menambah berapa total output, pendapatan, dan lapangan kerja di seluruh ekonomi?</p>
+                                    </li>
+                                    <li>
+                                        <strong>Analisis Keterkaitan (Linkage):</strong>
+                                        <p class="text-sm ml-4"><strong>Backward:</strong> Sektor mana yang 'menarik' banyak input dari sektor lain.</p>
+                                        <p class="text-sm ml-4"><strong>Forward:</strong> Sektor mana yang 'mendorong' outputnya sebagai input bagi sektor lain.</p>
+                                    </li>
+                                </ul>
                             </div>
                         </div>
 
@@ -378,14 +412,20 @@
 
             let currentStrategy = 'high';
 
-            const apiKey = "";
-
             async function callGeminiAPI(prompt, loadingElement, resultElement) {
+                const apiKey = localStorage.getItem('geminiApiKey'); // Ambil kunci dari localStorage
+
+                if (!apiKey) {
+                    resultElement.textContent = "Error: Kunci API belum diatur. Silakan masukkan kunci API Anda di bagian 'Pengaturan API' di atas.";
+                    resultElement.classList.remove('hidden');
+                    return;
+                }
+
                 loadingElement.classList.remove('hidden');
                 resultElement.classList.add('hidden');
 
                 const systemPrompt = "Anda adalah seorang asisten ahli Ekonomi Wilayah. Berikan jawaban yang jelas, terstruktur (gunakan poin-poin jika perlu), dan dalam bahasa Indonesia untuk seorang mahasiswa. Fokus pada konsep inti.";
-                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`; // Gunakan kunci dari localStorage
 
                 const payload = {
                     contents: [{ parts: [{ text: prompt }] }],
@@ -402,6 +442,9 @@
                     });
 
                     if (!response.ok) {
+                         if (response.status === 403) {
+                            throw new Error("HTTP error 403 (Forbidden). Kunci API Anda mungkin salah, kedaluwarsa, atau tidak memiliki izin untuk model ini.");
+                        }
                         throw new Error(`HTTP error! status: ${response.status}`);
                     }
 
@@ -423,6 +466,28 @@
                     loadingElement.classList.add('hidden');
                 }
             }
+            
+            // --- Logika Pengaturan API Key ---
+            const saveApiKeyBtn = document.getElementById('save-api-key-btn');
+            const apiKeyInput = document.getElementById('api-key-input');
+            const apiStatus = document.getElementById('api-status');
+
+            // Muat kunci yang ada (jika ada) ke dalam field saat halaman dibuka
+            if (localStorage.getItem('geminiApiKey')) {
+                apiKeyInput.value = localStorage.getItem('geminiApiKey');
+            }
+
+            saveApiKeyBtn.addEventListener('click', () => {
+                const apiKey = apiKeyInput.value.trim();
+                if (apiKey) {
+                    localStorage.setItem('geminiApiKey', apiKey);
+                    apiStatus.classList.remove('hidden');
+                    setTimeout(() => {
+                        apiStatus.classList.add('hidden');
+                    }, 3000);
+                }
+            });
+
 
             // --- Logika Mobile Menu ---
             const mobileMenuBtn = document.getElementById('mobile-menu-btn');
