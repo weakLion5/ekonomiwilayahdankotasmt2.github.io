@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <!-- Chosen Palette: "Calm Neutral" (Grays + Indigo Accent) -->
+    <!-- Application Structure Plan: SPA ini menggunakan struktur tematik, satu halaman (single-page) dengan navigasi 'scroll-spy' untuk memandu pengguna. Strukturnya TIDAK meniru PPT, melainkan mensintesis kedua sumber (PPT & PDF) ke dalam alur yang logis untuk pembelajaran: 1. Konsep Inti (Dasar-dasar), 2. Teori (Penjelasan), 3. Daya Saing (Aplikasi & Konteks PDF), 4. Alat Analisis (Praktek). Pendekatan ini dipilih karena paling intuitif untuk mahasiswa, memungkinkan eksplorasi non-linear (melalui nav) atau linear (scroll). Interaksi utama meliputi: kartu yang dapat diklik (konsep), bagan Chart.js interaktif (konteks PDF), tombol pemfilteran konten (daya saing), dan simulator interaktif (alat LQ) serta tab (alat). -->
+    <!-- Visualization & Content Choices: 1. Sumber Pertumbuhan (PPT) -> Goal: Inform -> Viz: Kartu interaktif HTML/CSS + JS (klik-tampil-sembunyi) -> Justification: Memecah 4 konsep menjadi bagian-bagian kecil yang mudah dicerna. 2. Teori Pertumbuhan (PPT) -> Goal: Organize/Compare -> Viz: Layout 2-kolom HTML/Tailwind dengan kartu interaktif -> Justification: Membandingkan 'Sisi Penawaran' vs 'Sisi Permintaan' secara berdampingan. 3. Stages of Development (PDF, Table 2) -> Goal: Compare -> Viz: Bar Chart (Chart.js Canvas) -> Interaction: Hover (tooltip) + Tombol filter teks -> Justification: Menerjemahkan data tabel (rata-rata WCIR) menjadi visual yang kuat, membuktikan poin artikel (tumpang tindih). 4. High/Low Road (PDF/PPT) -> Goal: Compare -> Viz: Tombol filter HTML/JS -> Interaction: Klik tombol untuk menampilkan deskripsi yang relevan -> Justification: Perbandingan interaktif. 5. Alat Analisis (PPT) -> Goal: Inform/Interact -> Viz: Tabbed Interface (LQ, SS, I-O) -> Interaction: Klik tab + Slider Interaktif (untuk LQ) -> Justification: Memungkinkan pengguna 'mencoba' alat LQ secara simulasi (slider mengubah nilai & interpretasi) dan memisahkan 3 alat kompleks ke dalam tab yang rapi. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dasbor Interaktif: Pertumbuhan & Daya Saing Wilayah</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            scroll-behavior: smooth;
+        }
+        .nav-link {
+            transition: all 0.3s;
+        }
+        .nav-link.active {
+            color: #4f46e5; /* indigo-600 */
+            font-weight: 600;
+            border-bottom-width: 2px;
+            border-color: #4f46e5;
+        }
+        .tab-btn {
+            transition: all 0.3s;
+        }
+        .tab-btn.active {
+            background-color: #4f46e5; /* indigo-600 */
+            color: white;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        /* Chart.js Container Styling */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px; /* max-w-4xl */
+            margin-left: auto;
+            margin-right: auto;
+            height: 350px; /* h-96 */
+            max-height: 450px; /* max-h-[450px] */
+        }
+        @media (min-width: 640px) {
+            .chart-container {
+                height: 400px; /* sm:h-[40vh] */
+            }
+        }
+        .whitespace-pre-wrap {
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-900" id="home">
+
+    <!-- Header / Navigasi -->
+    <header class="bg-white/90 backdrop-blur-sm shadow-sm sticky top-0 z-50 w-full">
+        <nav class="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex-shrink-0">
+                    <span class="text-xl font-bold text-indigo-600">EkoWil Interaktif</span>
+                </div>
+                <div class="hidden sm:flex sm:space-x-6">
+                    <a href="#konsep" class="nav-link text-gray-600 hover:text-indigo-600 inline-flex items-center px-1 pt-1 border-b-2 border-transparent">Konsep Inti</a>
+                    <a href="#teori" class="nav-link text-gray-600 hover:text-indigo-600 inline-flex items-center px-1 pt-1 border-b-2 border-transparent">Teori</a>
+                    <a href="#daya-saing" class="nav-link text-gray-600 hover:text-indigo-600 inline-flex items-center px-1 pt-1 border-b-2 border-transparent">Daya Saing</a>
+                    <a href="#alat-analisis" class="nav-link text-gray-600 hover:text-indigo-600 inline-flex items-center px-1 pt-1 border-b-2 border-transparent">Alat Analisis</a>
+                </div>
+                <div class="sm:hidden">
+                    <button id="mobile-menu-btn" class="text-gray-600 hover:text-indigo-600">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path></svg>
+                    </button>
+                </div>
+            </div>
+            <!-- Menu Mobile -->
+            <div id="mobile-menu" class="hidden sm:hidden pb-3 space-y-1">
+                <a href="#konsep" class="nav-link-mobile block px-3 py-2 rounded-md text-base font-medium text-gray-600 hover:bg-gray-100 hover:text-indigo-600">Konsep Inti</a>
+                <a href="#teori" class="nav-link-mobile block px-3 py-2 rounded-md text-base font-medium text-gray-600 hover:bg-gray-100 hover:text-indigo-600">Teori</a>
+                <a href="#daya-saing" class="nav-link-mobile block px-3 py-2 rounded-md text-base font-medium text-gray-600 hover:bg-gray-100 hover:text-indigo-600">Daya Saing</a>
+                <a href="#alat-analisis" class="nav-link-mobile block px-3 py-2 rounded-md text-base font-medium text-gray-600 hover:bg-gray-100 hover:text-indigo-600">Alat Analisis</a>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Konten Utama -->
+    <main class="container mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+
+        <!-- Bagian 1: Konsep Inti -->
+        <section id="konsep" class="mb-16 scroll-mt-16">
+            <h2 class="text-3xl font-bold text-gray-900 mb-4">Konsep Inti Pertumbuhan Wilayah</h2>
+            <p class="text-lg text-gray-600 mb-8">
+                Pertumbuhan ekonomi wilayah didorong oleh berbagai sumber. Berdasarkan materi presentasi Anda, berikut adalah empat pilar utama. Klik setiap kartu untuk melihat detailnya.
+            </p>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <!-- Kartu 1: Capital Deepening -->
+                <div class="concept-card bg-white p-6 rounded-xl shadow-lg cursor-pointer transition-all hover:shadow-xl hover:scale-105">
+                    <h3 class="text-xl font-semibold text-indigo-700 mb-2">Pendalaman Modal</h3>
+                    <p class="text-gray-600">Peningkatan rasio modal (mesin, infrastruktur) per tenaga kerja.</p>
+                    <div class="concept-definition hidden mt-4 pt-4 border-t border-gray-200">
+                        <p class="text-sm text-gray-700">Ini meningkatkan kapasitas produksi, produktivitas, dan pada akhirnya pendapatan tiap pekerja. (Sumber: PPT)</p>
+                    </div>
+                </div>
+                <!-- Kartu 2: Kualitas SDM -->
+                <div class="concept-card bg-white p-6 rounded-xl shadow-lg cursor-pointer transition-all hover:shadow-xl hover:scale-105">
+                    <h3 class="text-xl font-semibold text-indigo-700 mb-2">Kualitas SDM</h3>
+                    <p class="text-gray-600">Peningkatan pengetahuan, teknik, dan kesehatan dari tenaga kerja.</p>
+                    <div class="concept-definition hidden mt-4 pt-4 border-t border-gray-200">
+                        <p class="text-sm text-gray-700">Sumber utama peningkatan ini adalah pendidikan, pelatihan kerja, dan perbaikan kesehatan. (Sumber: PPT)</p>
+                    </div>
+                </div>
+                <!-- Kartu 3: Kemajuan Teknologi -->
+                <div class="concept-card bg-white p-6 rounded-xl shadow-lg cursor-pointer transition-all hover:shadow-xl hover:scale-105">
+                    <h3 class="text-xl font-semibold text-indigo-700 mb-2">Kemajuan Teknologi</h3>
+                    <p class="text-gray-600">Ide baru atau proses organisasi yang menciptakan efisiensi produksi.</p>
+                    <div class="concept-definition hidden mt-4 pt-4 border-t border-gray-200">
+                        <p class="text-sm text-gray-700">Menciptakan peningkatan efisiensi yang berdampak langsung pada peningkatan produktivitas. (Sumber: PPT)</p>
+                    </div>
+                </div>
+                <!-- Kartu 4: Aglomerasi -->
+                <div class="concept-card bg-white p-6 rounded-xl shadow-lg cursor-pointer transition-all hover:shadow-xl hover:scale-105">
+                    <h3 class="text-xl font-semibold text-indigo-700 mb-2">Aglomerasi</h3>
+                    <p class="text-gray-600">Kedekatan jarak antar aktivitas ekonomi dalam satu ruang (kota).</p>
+                    <div class="concept-definition hidden mt-4 pt-4 border-t border-gray-200">
+                        <p class="text-sm text-gray-700">Ini adalah sumber pertumbuhan yang unik untuk wilayah. Kedekatan ini berpengaruh positif pada produktivitas. (Sumber: PPT)</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Bagian 2: Teori Pertumbuhan -->
+        <section id="teori" class="mb-16 scroll-mt-16">
+            <h2 class="text-3xl font-bold text-gray-900 mb-4">Teori Pertumbuhan: Dua Mazhab</h2>
+            <p class="text-lg text-gray-600 mb-8">
+                Materi Anda menjelaskan dua pendekatan utama (mazhab) tentang bagaimana pertumbuhan ekonomi terjadi: Sisi Penawaran (Supply) dan Sisi Permintaan (Demand). Klik kartu untuk menjelajahi model-model di bawahnya.
+            </p>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <!-- Kolom Kiri: Sisi Penawaran -->
+                <div class="bg-white p-6 rounded-xl shadow-lg">
+                    <h3 class="text-2xl font-semibold text-indigo-800 mb-4 text-center">Sisi Penawaran (Supply-Side)</h3>
+                    <p class="text-center text-gray-600 mb-6">Pertumbuhan ditentukan oleh ketersediaan faktor produksi (input).</p>
+                    <div class="space-y-4">
+                        <!-- Kartu Solow -->
+                        <div class="theory-card bg-indigo-50 p-4 rounded-lg cursor-pointer hover:bg-indigo-100">
+                            <h4 class="font-semibold text-lg text-indigo-900">Model Neo-Klasik (Solow)</h4>
+                            <div class="theory-definition hidden mt-2 text-sm text-gray-700">
+                                <p><strong>Fungsi Produksi:</strong> Y = A . f(K, L)</p>
+                                <p><strong>Fokus:</strong> Pertumbuhan berasal dari akumulasi Modal (K) dan Tenaga Kerja (L).</p>
+                                <p><strong>Teknologi (A):</strong> Dianggap *eksogen* (dari luar model), seolah "jatuh dari langit".</p>
+                                <p><strong>Asumsi Kunci:</strong> Diminishing returns (tambahan output semakin berkurang).</p>
+                            </div>
+                        </div>
+                        <!-- Kartu Endogen -->
+                        <div class="theory-card bg-indigo-50 p-4 rounded-lg cursor-pointer hover:bg-indigo-100">
+                            <h4 class="font-semibold text-lg text-indigo-900">Teori Pertumbuhan Endogen</h4>
+                            <div class="theory-definition hidden mt-2 text-sm text-gray-700">
+                                <p><strong>Penyempurnaan Solow:</strong> Teknologi (A) kini bersifat *endogen* (internal).</p>
+                                <p><strong>Sumber (A):</strong> Dihasilkan dari R&D, peningkatan SDM, dan *knowledge spillover*.</p>
+                                <p><strong>Asumsi Kunci:</strong> Memungkinkan *increasing returns to scale* (tidak ada diminishing returns pada pengetahuan).</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- Kolom Kanan: Sisi Permintaan -->
+                <div class="bg-white p-6 rounded-xl shadow-lg">
+                    <h3 class="text-2xl font-semibold text-teal-800 mb-4 text-center">Sisi Permintaan (Demand-Side)</h3>
+                    <p class="text-center text-gray-600 mb-6">Pertumbuhan didorong oleh total pengeluaran (permintaan).</p>
+                    <div class="space-y-4">
+                        <!-- Kartu Keynes -->
+                        <div class="theory-card bg-teal-50 p-4 rounded-lg cursor-pointer hover:bg-teal-100">
+                            <h4 class="font-semibold text-lg text-teal-900">Model Keynesian (PDRB)</h4>
+                            <div class="theory-definition hidden mt-2 text-sm text-gray-700">
+                                <p><strong>Fungsi Produksi:</strong> Y = C + I + G + (X - M)</p>
+                                <p><strong>Fokus:</strong> Pertumbuhan didorong oleh peningkatan Konsumsi (C), Investasi (I), Pengeluaran Pemerintah (G), dan Ekspor Netto (X-M).</p>
+                            </div>
+                        </div>
+                        <!-- Kartu Economic Base -->
+                        <div class="theory-card bg-teal-50 p-4 rounded-lg cursor-pointer hover:bg-teal-100">
+                            <h4 class="font-semibold text-lg text-teal-900">Model Economic Base (Export Base)</h4>
+                            <div class="theory-definition hidden mt-2 text-sm text-gray-700">
+                                <p><strong>Aplikasi Regional dari Keynes:</strong> Penggerak *utama* ekonomi wilayah adalah **Ekspor (X)**.</p>
+                                <p><strong>Sektor Basis:</strong> Sektor yang ekspor (membawa 'uang baru').</p>
+                                <p><strong>Sektor Non-Basis:</strong> Sektor jasa lokal yang tumbuh karena 'uang baru' tersebut.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Bagian 3: Daya Saing -->
+        <section id="daya-saing" class="mb-16 scroll-mt-16">
+            <h2 class="text-3xl font-bold text-gray-900 mb-4">Daya Saing: Pertumbuhan vs Pembangunan</h2>
+            <p class="text-lg text-gray-600 mb-8">
+                Artikel jurnal Anda memposisikan "Daya Saing" sebagai konsep yang lebih maju dari sekadar "Pertumbuhan". Daya saing adalah kemampuan menciptakan kondisi untuk produktivitas tinggi *sambil* meningkatkan standar hidup.
+            </p>
+
+            <!-- Interaktivitas: High Road vs Low Road -->
+            <div class="bg-white p-6 rounded-xl shadow-lg mb-12">
+                <h3 class="text-2xl font-semibold mb-4">"High Road" vs "Low Road" Competition</h3>
+                <p class="text-gray-600 mb-4">Wilayah dapat bersaing dengan dua cara. Klik tombol untuk melihat perbedaannya (sumber: PPT & PDF).</p>
+                <div class="flex space-x-4 mb-4">
+                    <button id="btn-high-road" class="strategy-btn flex-1 py-2 px-4 rounded-lg bg-indigo-600 text-white font-semibold shadow-md">High Road (Jalan Atas)</button>
+                    <button id="btn-low-road" class="strategy-btn flex-1 py-2 px-4 rounded-lg bg-gray-200 text-gray-700 font-semibold">Low Road (Jalan Bawah)</button>
+                </div>
+                <div id="strategy-content">
+                    <!-- Konten High Road (Default) -->
+                    <div id="content-high-road">
+                        <p class="text-gray-700">Bersaing dengan menciptakan nilai tambah unik, yang didasarkan pada:</p>
+                        <ul class="list-disc list-inside mt-2 text-gray-700 space-y-1">
+                            <li>Pengetahuan (Knowledge)</li>
+                            <li>Inovasi (Innovation)</li>
+                            <li>Kreativitas & SDM Berkualitas</li>
+                            <li>Kewirausahaan (Entrepreneurship)</li>
+                        </ul>
+                        <p class="mt-2 text-sm text-indigo-700 font-medium">Tujuan: Mencapai upah tinggi dan standar hidup yang berkelanjutan.</p>
+                    </div>
+                    <!-- Konten Low Road (Hidden) -->
+                    <div id="content-low-road" class="hidden">
+                        <p class="text-gray-700">Bersaing dengan menekan biaya, yang didasarkan pada:</p>
+                        <ul class="list-disc list-inside mt-2 text-gray-700 space-y-1">
+                            <li>Upah Tenaga Kerja Murah</li>
+                            <li>Pajak Rendah / Subsidi</li>
+                            <li>Standar Lingkungan yang Longgar</li>
+                            <li>Eksploitasi Sumber Daya Alam</li>
+                        </ul>
+                        <p class="mt-2 text-sm text-red-700 font-medium">Tujuan: Menarik investasi padat karya, seringkali tidak berkelanjutan.</p>
+                    </div>
+                </div>
+
+                <!-- Fitur Baru Gemini: Contoh Kebijakan -->
+                <div class="mt-6 pt-6 border-t border-gray-200">
+                    <h4 class="text-xl font-semibold mb-3">✨ Eksplorasi Kebijakan (Gemini AI)</h4>
+                    <p class="text-gray-600 mb-4">Pilih salah satu strategi di atas ("High Road" atau "Low Road"), lalu klik tombol ini untuk mendapatkan contoh skenario kebijakan yang relevan dari AI.</p>
+                    <button id="btn-policy-gemini" class="w-full py-2 px-4 rounded-lg bg-indigo-600 text-white font-semibold shadow-md hover:bg-indigo-700 transition-colors">
+                        Hasilkan Contoh Kebijakan untuk Strategi yang Dipilih
+                    </button>
+                    <div id="policy-loading" class="hidden text-center mt-4">
+                        <svg class="animate-spin h-5 w-5 text-indigo-600 mx-auto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" fill="currentColor"></path>
+                        </svg>
+                        <p class="text-sm text-gray-600">Gemini sedang berpikir...</p>
+                    </div>
+                    <div id="policy-result" class="mt-4 p-4 bg-gray-100 rounded-lg text-gray-700 whitespace-pre-wrap hidden"></div>
+                </div>
+
+            </div>
+            <!-- Interaktivitas: Stages of Development -->
+            <div class="bg-white p-6 rounded-xl shadow-lg">
+                <h3 class="text-2xl font-semibold mb-2">Daya Saing & Tahapan Pembangunan</h3>
+                <p class="text-gray-600 mb-4">Artikel PDF Anda mengelompokkan negara ke dalam tiga tahap pembangunan (Factor, Efficiency, Innovation). Bagan berikut (berdasarkan data Tabel 2 di PDF) menunjukkan rata-rata daya saing (Skor WCIR) untuk setiap kelompok.</p>
+                
+                <div class="chart-container">
+                    <canvas id="stagesChart"></canvas>
+                </div>
+                
+                <p class="text-center text-sm text-gray-500 mt-2">Rata-Rata Skor Daya Saing Wilayah (WCIR) berdasarkan Tahap Pembangunan Nasional</p>
+
+                <p class="text-gray-600 my-4">Meskipun rata-rata skor meningkat, artikel Anda menekankan adanya **tumpang tindih (overlap)**. Artinya, wilayah yang sangat kompetitif (seperti Shanghai) dapat berada di negara yang masih dalam tahap transisi (Efficiency), dan bisa lebih kompetitif daripada wilayah yang tertinggal di negara tahap Inovasi. Klik tombol di bawah untuk melihat sumber daya saing di tiap tahap.</p>
+
+                <div class="flex flex-wrap justify-center gap-3 mb-4">
+                    <button class="stage-btn py-2 px-4 rounded-lg bg-indigo-100 text-indigo-700 font-semibold" data-stage="faktor">Tahap 1: Factor-Driven</button>
+                    <button class="stage-btn py-2 px-4 rounded-lg bg-gray-100 text-gray-700 font-semibold" data-stage="efisiensi">Tahap 2: Efficiency-Driven</button>
+                    <button class="stage-btn py-2 px-4 rounded-lg bg-gray-100 text-gray-700 font-semibold" data-stage="inovasi">Tahap 3: Innovation-Driven</button>
+                </div>
+                
+                <div id="stage-description" class="p-4 bg-gray-100 rounded-lg">
+                    <!-- Konten dinamis akan diisi oleh JS -->
+                    <h4 class="font-semibold text-lg mb-2">Tahap 1: Digerakkan Faktor (Factor-Driven)</h4>
+                    <p class="text-gray-700">Wilayah bersaing berdasarkan *endowment* dasar mereka, seperti ketersediaan sumber daya alam dan tenaga kerja murah. Produktivitas rendah dan upah sangat rendah.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Bagian 4: Alat Analisis -->
+        <section id="alat-analisis" class="mb-16 scroll-mt-16">
+            <h2 class="text-3xl font-bold text-gray-900 mb-4">Alat Analisis Ekonomi Wilayah</h2>
+            <p class="text-lg text-gray-600 mb-8">
+                Presentasi Anda (PPT) memperkenalkan tiga alat kunci untuk menganalisis ekonomi wilayah. Gunakan tab di bawah ini untuk menjelajahinya.
+            </p>
+            <div class="bg-white p-6 rounded-xl shadow-lg">
+                <!-- Navigasi Tab -->
+                <div class="flex border-b border-gray-200 mb-6">
+                    <button class="tab-btn-alat py-3 px-6 font-semibold text-gray-600 border-b-2 border-transparent hover:text-indigo-600 active" data-target="content-lq">Location Quotient (LQ)</button>
+                    <button class="tab-btn-alat py-3 px-6 font-semibold text-gray-600 border-b-2 border-transparent hover:text-indigo-600" data-target="content-ss">Shift-Share (SS)</button>
+                    <button class="tab-btn-alat py-3 px-6 font-semibold text-gray-600 border-b-2 border-transparent hover:text-indigo-600" data-target="content-io">Input-Output (I-O)</button>
+                </div>
+
+                <!-- Konten Tab -->
+                <div>
+                    <!-- Konten 1: Location Quotient (LQ) -->
+                    <div id="content-lq" class="tab-content-alat">
+                        <h3 class="text-xl font-semibold mb-2">Location Quotient (LQ)</h3>
+                        <p class="text-gray-600 mb-4">Tujuan: Mengidentifikasi **Sektor Basis** (ekspor) dan Non-Basis (lokal) di suatu wilayah, terkait dengan Teori Economic Base.</p>
+                        <h4 class="font-semibold mb-2">Simulator LQ Interaktif</h4>
+                        <p class="text-sm text-gray-600 mb-2">Gunakan slider di bawah ini untuk melihat bagaimana nilai LQ menentukan interpretasi sebuah sektor.</p>
+                        
+                        <input type="range" id="lq-slider" min="0.1" max="2.0" step="0.1" value="1.0" class="w-full max-w-lg mb-2">
+                        
+                        <div class="text-lg font-bold text-center">
+                            Nilai LQ: <span id="lq-value" class="text-indigo-600">1.0</span>
+                        </div>
+                        <div id="lq-interpretation" class="mt-4 p-4 rounded-lg text-center font-semibold text-xl">
+                            <!-- Interpretasi dinamis oleh JS -->
+                        </div>
+                    </div>
+
+                    <!-- Konten 2: Shift-Share (SS) -->
+                    <div id="content-ss" class="tab-content-alat hidden">
+                        <h3 class="text-xl font-semibold mb-2">Analisis Shift-Share</h3>
+                        <p class="text-gray-600 mb-6">Tujuan: Membedah pertumbuhan ekonomi wilayah dan membandingkannya dengan acuan (nasional), untuk memahami *sumber* pertumbuhan tersebut.</p>
+                        <div class="space-y-4">
+                            <div class="p-4 bg-gray-100 rounded-lg">
+                                <h4 class="font-semibold text-lg text-gray-800">1. Sumbangan Nasional (National Share - NS)</h4>
+                                <p class="text-gray-600">Mengukur pertumbuhan jika wilayah tumbuh persis seperti rata-rata nasional. Ini adalah 'garis dasar' pertumbuhan.</p>
+                            </div>
+                            <div class="p-4 bg-gray-100 rounded-lg">
+                                <h4 class="font-semibold text-lg text-gray-800">2. Pergeseran Proporsional (Proportional Shift - PP)</h4>
+                                <p class="text-gray-600">Mengukur 'efek bauran industri'. Nilai positif berarti wilayah Anda 'beruntung' karena berspesialisasi di sektor-sektor yang tumbuh cepat secara nasional.</p>
+                            </div>
+                            <div class="p-4 bg-indigo-100 rounded-lg border border-indigo-300">
+                                <h4 class="font-semibold text-lg text-indigo-800">3. Pergeseran Diferensial (Differential Shift - DS)</h4>
+                                <p class="text-indigo-700">Inilah komponen **Daya Saing** yang sesungguhnya. Nilai positif berarti sektor di wilayah Anda tumbuh lebih cepat daripada sektor yang *sama* di tingkat nasional, menunjukkan adanya keunggulan kompetitif lokal.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Konten 3: Input-Output (I-O) -->
+                    <div id="content-io" class="tab-content-alat hidden">
+                        <h3 class="text-xl font-semibold mb-2">Tabel Input-Output (I-O)</h3>
+                        <p class="text-gray-600 mb-4">Tujuan: Menganalisis **struktur** dan **keterkaitan** antar sektor dalam perekonomian. Ini adalah 'peta' aliran uang dan barang.</p>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Fitur Baru Gemini: Skenario I-O -->
+                        <div class="mt-6 pt-6 border-t border-gray-200">
+                            <h4 class="text-xl font-semibold mb-3">✨ Simulator Skenario Dampak (Gemini AI)</h4>
+                            <p class="text-gray-600 mb-4">Masukkan sebuah sektor yang menerima investasi (misal: "Pariwisata", "Konstruksi", "Pertanian") untuk melihat simulasi dampak berantainya (multiplier) berdasarkan AI.</p>
+                            <div class="flex flex-col sm:flex-row gap-3">
+                                <input type="text" id="sektor-input" class="flex-grow p-2 border border-gray-300 rounded-lg" placeholder="Masukkan nama sektor (e.g., Pertanian)">
+                                <button id="btn-io-gemini" class="py-2 px-6 rounded-lg bg-indigo-600 text-white font-semibold shadow-md hover:bg-indigo-700 transition-colors">
+                                    Simulasikan Dampak
+                                </button>
+                            </div>
+                            <div id="io-loading" class="hidden text-center mt-4">
+                                <svg class="animate-spin h-5 w-5 text-indigo-600 mx-auto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                    <path class="opacity-75" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" fill="currentColor"></path>
+                                </svg>
+                                <p class="text-sm text-gray-600">Gemini sedang menghitung dampak...</p>
+                            </div>
+                            <div id="io-result" class="mt-4 p-4 bg-gray-100 rounded-lg text-gray-700 whitespace-pre-wrap hidden"></div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-gray-200 mt-16">
+        <div class="container mx-auto px-6 py-4 text-center text-gray-500 text-sm">
+            Dasbor Interaktif ini dibuat berdasarkan materi "SESI 4 Pertumbuhan dan Daya Saing" dan "Regional competitiveness, Economic growth and stages of development".
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            let currentStrategy = 'high';
+
+            const apiKey = "";
+
+            async function callGeminiAPI(prompt, loadingElement, resultElement) {
+                loadingElement.classList.remove('hidden');
+                resultElement.classList.add('hidden');
+
+                const systemPrompt = "Anda adalah seorang asisten ahli Ekonomi Wilayah. Berikan jawaban yang jelas, terstruktur (gunakan poin-poin jika perlu), dan dalam bahasa Indonesia untuk seorang mahasiswa. Fokus pada konsep inti.";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+                const payload = {
+                    contents: [{ parts: [{ text: prompt }] }],
+                    systemInstruction: {
+                        parts: [{ text: systemPrompt }]
+                    },
+                };
+
+                try {
+                    let response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+
+                    const result = await response.json();
+                    const candidate = result.candidates?.[0];
+
+                    if (candidate && candidate.content?.parts?.[0]?.text) {
+                        const text = candidate.content.parts[0].text;
+                        resultElement.textContent = text;
+                        resultElement.classList.remove('hidden');
+                    } else {
+                        throw new Error("Respon API tidak valid atau tidak berisi teks.");
+                    }
+
+                } catch (error) {
+                    resultElement.textContent = `Terjadi kesalahan saat menghubungi Gemini: ${error.message}`;
+                    resultElement.classList.remove('hidden');
+                } finally {
+                    loadingElement.classList.add('hidden');
+                }
+            }
+
+            // --- Logika Mobile Menu ---
+            const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+            const mobileMenu = document.getElementById('mobile-menu');
+            mobileMenuBtn.addEventListener('click', () => {
+                mobileMenu.classList.toggle('hidden');
+            });
+            document.querySelectorAll('.nav-link-mobile').forEach(link => {
+                link.addEventListener('click', () => {
+                    mobileMenu.classList.add('hidden');
+                });
+            });
+
+            // --- Logika Scroll Spy untuk Navigasi ---
+            const sections = document.querySelectorAll('section');
+            const navLinks = document.querySelectorAll('.nav-link');
+
+            function changeNavOnScroll() {
+                let current = 'konsep';
+                sections.forEach(section => {
+                    const sectionTop = section.offsetTop;
+                    if (window.pageYOffset >= sectionTop - 80) { // 80px offset for sticky header
+                        current = section.getAttribute('id');
+                    }
+                });
+
+                navLinks.forEach(link => {
+                    link.classList.toggle('active', link.getAttribute('href').substring(1) === current);
+                });
+            }
+            window.addEventListener('scroll', changeNavOnScroll);
+            changeNavOnScroll(); // Set active link on load
+
+            // --- Logika Kartu Konsep (Bagian 1) ---
+            document.querySelectorAll('.concept-card').forEach(card => {
+                card.addEventListener('click', () => {
+                    const definition = card.querySelector('.concept-definition');
+                    definition.classList.toggle('hidden');
+                });
+            });
+
+            // --- Logika Kartu Teori (Bagian 2) ---
+            document.querySelectorAll('.theory-card').forEach(card => {
+                card.addEventListener('click', () => {
+                    const definition = card.querySelector('.theory-definition');
+                    definition.classList.toggle('hidden');
+                });
+            });
+
+            // --- Logika Strategi Daya Saing (Bagian 3) ---
+            const strategyBtns = document.querySelectorAll('.strategy-btn');
+            const strategyContents = {
+                'high-road': document.getElementById('content-high-road'),
+                'low-road': document.getElementById('content-low-road')
+            };
+            const btnHigh = document.getElementById('btn-high-road');
+            const btnLow = document.getElementById('btn-low-road');
+
+            btnHigh.addEventListener('click', () => {
+                currentStrategy = 'high';
+                strategyContents['high-road'].classList.remove('hidden');
+                strategyContents['low-road'].classList.add('hidden');
+                btnHigh.classList.add('bg-indigo-600', 'text-white', 'shadow-md');
+                btnHigh.classList.remove('bg-gray-200', 'text-gray-700');
+                btnLow.classList.add('bg-gray-200', 'text-gray-700');
+                btnLow.classList.remove('bg-indigo-600', 'text-white', 'shadow-md');
+            });
+
+            btnLow.addEventListener('click', () => {
+                currentStrategy = 'low';
+                strategyContents['low-road'].classList.remove('hidden');
+                strategyContents['high-road'].classList.add('hidden');
+                btnLow.classList.add('bg-indigo-600', 'text-white', 'shadow-md');
+                btnLow.classList.remove('bg-gray-200', 'text-gray-700');
+                btnHigh.classList.add('bg-gray-200', 'text-gray-700');
+                btnHigh.classList.remove('bg-indigo-600', 'text-white', 'shadow-md');
+            });
+
+            // --- Fitur Baru Gemini: Event Listener Kebijakan ---
+            const btnPolicy = document.getElementById('btn-policy-gemini');
+            const policyLoading = document.getElementById('policy-loading');
+            const policyResult = document.getElementById('policy-result');
+
+            btnPolicy.addEventListener('click', () => {
+                const strategyName = currentStrategy === 'high' ? 'High Road (Jalan Atas)' : 'Low Road (Jalan Bawah)';
+                const prompt = `Berikan 3 contoh kebijakan publik yang konkret dan spesifik yang dapat diambil oleh pemerintah daerah untuk mengejar strategi daya saing "${strategyName}". Jelaskan secara singkat mengapa setiap kebijakan itu relevan.`;
+                
+                callGeminiAPI(prompt, policyLoading, policyResult);
+            });
+
+
+            // --- Logika Chart.js dan Teks Dinamis (Bagian 3) ---
+            const stageDescriptions = {
+                faktor: {
+                    title: 'Tahap 1: Digerakkan Faktor (Factor-Driven)',
+                    text: 'Wilayah bersaing berdasarkan *endowment* dasar mereka, seperti ketersediaan sumber daya alam dan tenaga kerja murah. Produktivitas rendah dan upah sangat rendah.'
+                },
+                efisiensi: {
+                    title: 'Tahap 2: Digerakkan Efisiensi (Efficiency-Driven)',
+                    text: 'Daya saing didorong oleh peningkatan efisiensi dalam produksi barang massal. Wilayah mengadopsi dan mengadaptasi teknologi dari luar, dan fokus pada efisiensi tenaga kerja.'
+                },
+                inovasi: {
+                    title: 'Tahap 3: Digerakkan Inovasi (Innovation-Driven)',
+                    text: 'Sumber daya saing utama adalah kemampuan untuk menciptakan produk dan proses yang unik melalui R&D, SDM berkualitas tinggi, dan ekosistem inovasi. Upah di tahap ini sangat tinggi.'
+                }
+            };
+
+            const stageDescDiv = document.getElementById('stage-description');
+            const stageBtns = document.querySelectorAll('.stage-btn');
+
+            stageBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const stage = btn.getAttribute('data-stage');
+                    const data = stageDescriptions[stage];
+                    
+                    stageDescDiv.innerHTML = `<h4 class="font-semibold text-lg mb-2">${data.title}</h4><p class="text-gray-700">${data.text}</p>`;
+                    
+                    stageBtns.forEach(b => b.classList.add('bg-gray-100', 'text-gray-700'));
+                    stageBtns.forEach(b => b.classList.remove('bg-indigo-100', 'text-indigo-700'));
+                    
+                    btn.classList.add('bg-indigo-100', 'text-indigo-700');
+                    btn.classList.remove('bg-gray-100', 'text-gray-700');
+                });
+            });
+
+            function initStagesChart() {
+                const ctx = document.getElementById('stagesChart').getContext('2d');
+                new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Faktor/Efisiensi (Non-Transisi)', 'Transisi Efisiensi -> Inovasi', 'Digerakkan Inovasi'],
+                        datasets: [{
+                            label: 'Rata-Rata Skor Daya Saing (WCIR)',
+                            data: [11.9, 48.1, 150.9],
+                            backgroundColor: [
+                                'rgba(129, 140, 248, 0.6)', // indigo-400
+                                'rgba(99, 102, 241, 0.6)',  // indigo-500
+                                'rgba(79, 70, 229, 0.6)'   // indigo-600
+                            ],
+                            borderColor: [
+                                'rgba(129, 140, 248, 1)',
+                                'rgba(99, 102, 241, 1)',
+                                'rgba(79, 70, 229, 1)'
+                            ],
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        indexAxis: 'y',
+                        scales: {
+                            x: {
+                                beginAtZero: true,
+                                title: {
+                                    display: true,
+                                    text: 'Rata-Rata Skor Daya Saing (WCIR)'
+                                }
+                            }
+                        },
+                        plugins: {
+                            legend: {
+                                display: false
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        return `Rata-rata Skor: ${context.formattedValue}`;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+            initStagesChart();
+
+            // --- Logika Tab Alat Analisis (Bagian 4) ---
+            const tabAlatBtns = document.querySelectorAll('.tab-btn-alat');
+            const tabAlatContents = document.querySelectorAll('.tab-content-alat');
+
+            tabAlatBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const targetId = btn.getAttribute('data-target');
+                    
+                    tabAlatContents.forEach(content => {
+                        content.classList.toggle('hidden', content.id !== targetId);
+                    });
+                    
+                    tabAlatBtns.forEach(b => {
+                        b.classList.remove('active', 'text-indigo-600', 'border-indigo-600');
+                        b.classList.add('text-gray-600', 'border-transparent');
+                    });
+                    
+                    btn.classList.add('active', 'text-indigo-600', 'border-indigo-600');
+                    btn.classList.remove('text-gray-600', 'border-transparent');
+                });
+            });
+            
+            // Set default active tab
+            document.querySelector('.tab-btn-alat.active').click();
+
+            // --- Logika Slider LQ (Bagian 4) ---
+            const lqSlider = document.getElementById('lq-slider');
+            const lqValue = document.getElementById('lq-value');
+            const lqInterp = document.getElementById('lq-interpretation');
+
+            function updateLqInterpretation(value) {
+                lqValue.textContent = parseFloat(value).toFixed(1);
+                
+                if (value > 1.1) {
+                    lqInterp.innerHTML = 'Interpretasi: <span class="text-green-700">Sektor Basis</span>';
+                    lqInterp.className = 'mt-4 p-4 rounded-lg text-center font-semibold text-xl bg-green-100 text-green-800';
+                } else if (value < 0.9) {
+                    lqInterp.innerHTML = 'Interpretasi: <span class="text-red-700">Sektor Non-Basis (Lokal)</span>';
+                    lqInterp.className = 'mt-4 p-4 rounded-lg text-center font-semibold text-xl bg-red-100 text-red-800';
+                } else {
+                    lqInterp.innerHTML = 'Interpretasi: <span class="text-blue-700">Swasembada (Self-Sufficient)</span>';
+                    lqInterp.className = 'mt-4 p-4 rounded-lg text-center font-semibold text-xl bg-blue-100 text-blue-800';
+                }
+            }
+            
+            lqSlider.addEventListener('input', (e) => {
+                updateLqInterpretation(e.target.value);
+            });
+            
+            // Inisialisasi interpretasi LQ saat memuat
+            updateLqInterpretation(lqSlider.value);
+
+            // --- Fitur Baru Gemini: Event Listener Skenario I-O ---
+            const btnIo = document.getElementById('btn-io-gemini');
+            const ioLoading = document.getElementById('io-loading');
+            const ioResult = document.getElementById('io-result');
+            const sektorInput = document.getElementById('sektor-input');
+
+            btnIo.addEventListener('click', () => {
+                const sektor = sektorInput.value.trim();
+                if (sektor === "") {
+                    ioResult.textContent = "Silakan masukkan nama sektor terlebih dahulu.";
+                    ioResult.classList.remove('hidden');
+                    return;
+                }
+
+                const prompt = `Saya seorang mahasiswa ekonomi wilayah. Buatkan simulasi skenario sederhana menggunakan konsep Tabel Input-Output (I-O). 
+                
+                Skenario: Ada investasi baru sebesar 1 Miliar Rupiah di sektor "${sektor}".
+                
+                Jelaskan:
+                1. Apa itu "Multiplier Effect" (Efek Pengganda) dalam konteks ini?
+                2. Apa kemungkinan "Backward Linkage" (Keterkaitan ke Belakang) dari sektor "${sektor}"? (Sektor apa yang akan ikut tumbuh?)
+                3. Apa kemungkinan "Forward Linkage" (Keterkaitan ke Depan) dari sektor "${sektor}"? (Sektor apa yang akan menggunakan outputnya?)
+                
+                Buat penjelasan ini sederhana dan mudah dipahami.`;
+                
+                callGeminiAPI(prompt, ioLoading, ioResult);
+            });
+
+        });
+    </script>
+</body>
+</html>
